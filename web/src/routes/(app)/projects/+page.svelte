@@ -10,6 +10,8 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import FolderIcon from '@lucide/svelte/icons/folder';
+	import BoxIcon from '@lucide/svelte/icons/box';
+	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import FolderPlusIcon from '@lucide/svelte/icons/folder-plus';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -33,6 +35,14 @@
 	function projServices(p: string) {
 		return services.filter((s) => s.category === p);
 	}
+
+	// Apps and databases dokku already had when gantry was installed belong to
+	// no project, and every other view is project-scoped, so without this they
+	// have no page to reach them from.
+	const strays = $derived([
+		...apps.filter((a) => !a.category).map((a) => ({ name: a.name, href: `/app/${a.name}`, kind: 'app' })),
+		...services.filter((s) => !s.category).map((s) => ({ name: s.name, href: '', kind: s.type }))
+	]);
 
 	function msg(e: unknown) {
 		return e instanceof Error ? e.message : String(e);
@@ -184,6 +194,37 @@
 			</button>
 		</div>
 
+		{#if strays.length}
+			<h2 class="text-muted-foreground mt-10 mb-2 text-xs font-medium tracking-widest uppercase">
+				Not in a project
+			</h2>
+			<p class="text-muted-foreground mb-3 text-sm">
+				These were already on the server when gantry was installed. Open one and set its project to
+				file it away.
+			</p>
+			<div class="flex flex-wrap gap-2">
+				{#each strays as s (s.kind + s.name)}
+					{#if s.href}
+						<a
+							href={s.href}
+							class="bg-muted/40 hover:border-primary/50 flex items-center gap-2 rounded-lg border px-3 py-2 font-mono text-xs transition-colors"
+						>
+							<BoxIcon class="text-muted-foreground size-3.5" />
+							{s.name}
+						</a>
+					{:else}
+						<span
+							class="bg-muted/40 text-muted-foreground flex items-center gap-2 rounded-lg border px-3 py-2 font-mono text-xs"
+							title="Assign this database to a project from its project page"
+						>
+							<DatabaseIcon class="size-3.5" />
+							{s.name}
+							<span class="font-sans opacity-70">{s.kind}</span>
+						</span>
+					{/if}
+				{/each}
+			</div>
+		{/if}
 	{/if}
 </div>
 

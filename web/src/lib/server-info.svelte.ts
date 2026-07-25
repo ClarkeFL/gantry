@@ -137,13 +137,19 @@ export function serverClock(): string {
 	return shifted.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-/** Shift HH:MM from one offset to another (both minutes east of UTC). */
+/**
+ * Shift HH:MM from one offset to another (both minutes east of UTC).
+ * Returns [hour, minute, dayDelta], where dayDelta is -1, 0 or +1 for a shift
+ * that crosses midnight. Callers scheduling a weekday must apply the delta or
+ * the job lands on the wrong day.
+ */
 export function shiftHM(
 	h: number,
 	m: number,
 	fromOffsetMin: number,
 	toOffsetMin: number
-): [number, number] {
-	const total = (((h * 60 + m - (fromOffsetMin - toOffsetMin)) % 1440) + 1440) % 1440;
-	return [Math.floor(total / 60), total % 60];
+): [number, number, number] {
+	const raw = h * 60 + m - (fromOffsetMin - toOffsetMin);
+	const total = ((raw % 1440) + 1440) % 1440;
+	return [Math.floor(total / 60), total % 60, Math.floor(raw / 1440)];
 }

@@ -158,7 +158,9 @@ func main() {
 		log.Fatal(serveDual(addr, mux))
 	}
 	log.Printf("gantry %s listening on %s (mock=%v)", version, addr, mockMode)
-	log.Fatal(http.ListenAndServe(addr, mux))
+	srv := panelServer(mux)
+	srv.Addr = addr
+	log.Fatal(srv.ListenAndServe())
 }
 
 func spaHandler() http.Handler {

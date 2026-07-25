@@ -41,7 +41,7 @@ Locked out? `rm /var/lib/gantry/auth.json && systemctl restart gantry` → regis
 
 ```sh
 cd web && npm install && cd ..
-printf 'devpassword1\n' | GANTRY_DATA=./data go run . init
+printf 'dev@example.com\ndevpassword1\n' | GANTRY_DATA=./data go run . init   # email, then password
 cd web && npm run build && cd ..           # go:embed needs web/build to exist
 GANTRY_MOCK=1 GANTRY_DATA=./data GANTRY_CRON_DIR=./data/cron.d go run .
 ```

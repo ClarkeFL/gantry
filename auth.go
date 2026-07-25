@@ -99,6 +99,9 @@ func newTOTPSecret() string {
 
 // initAuth is the CLI fallback/reset path; normal setup happens in the browser.
 func initAuth() {
+	// one scanner for the whole session: a per-call scanner would buffer the
+	// rest of a piped stdin and the next read would see EOF
+	sc := bufio.NewScanner(os.Stdin)
 	read := func(prompt string, secret bool) string {
 		fmt.Print(prompt)
 		if secret && term.IsTerminal(int(os.Stdin.Fd())) {
@@ -110,7 +113,6 @@ func initAuth() {
 			fmt.Println()
 			return string(b)
 		}
-		sc := bufio.NewScanner(os.Stdin)
 		sc.Scan()
 		return strings.TrimSpace(sc.Text())
 	}

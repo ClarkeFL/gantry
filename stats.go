@@ -137,6 +137,9 @@ func readCPU() (idle, total uint64) {
 		return 0, 0
 	}
 	f := strings.Fields(strings.SplitN(string(b), "\n", 2)[0])
+	if len(f) < 2 { // a short read here would panic the sampler goroutine
+		return 0, 0
+	}
 	for i, v := range f[1:] {
 		n, _ := strconv.ParseUint(v, 10, 64)
 		total += n

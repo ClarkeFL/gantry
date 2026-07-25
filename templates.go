@@ -66,7 +66,8 @@ func handleTemplateCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	metaMu.Lock()
 	m := getMeta(req.Name)
-	m.Category = strings.TrimSpace(req.Category)
+	category := strings.TrimSpace(req.Category)
+	m.Category = category
 	m.Group = strings.TrimSpace(req.Group)
 	m.Image = tpl.Image
 	m.DBSection = tpl.DB
@@ -104,8 +105,8 @@ func handleTemplateCreate(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if m.Category != "" {
-		applyProjectEnvToApp(m.Category, req.Name)
+	if category != "" {
+		applyProjectEnvToApp(category, req.Name)
 	}
 	writeJSON(w, map[string]any{"ok": true})
 }

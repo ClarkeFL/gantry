@@ -1,11 +1,14 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -75,6 +78,29 @@ func getMeta(app string) *appMeta { // callers hold metaMu
 	return m
 }
 
+// jobIDRe guards the one place a job ID reaches the filesystem and the crontab
+// line. Without it a crafted ID ("../../etc/cron.d/x") escapes the log dir and
+// root cron writes wherever it points.
+var jobIDRe = regexp.MustCompile(`^[a-zA-Z0-9]{1,32}$`)
+
+func newJobID() string {
+	b := make([]byte, 5)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// normalizeJobIDs replaces missing, malformed or duplicate IDs in place, so
+// every job maps to its own log file inside cronLogDir.
+func normalizeJobIDs(jobs []cronJob) {
+	seen := map[string]bool{}
+	for i := range jobs {
+		if !jobIDRe.MatchString(jobs[i].ID) || seen[jobs[i].ID] {
+			jobs[i].ID = newJobID()
+		}
+		seen[jobs[i].ID] = true
+	}
+}
+
 func validSchedule(s string) bool {
 	if strings.HasPrefix(s, "@") { // @daily, @hourly, ...
 		return len(strings.Fields(s)) == 1
@@ -83,6 +109,7 @@ func validSchedule(s string) bool {
 }
 
 func writeCronFile(app string, jobs []cronJob) error {
+	normalizeJobIDs(jobs)
 	path := filepath.Join(cronDir, "gantry-"+app)
 	active := 0
 	for _, j := range jobs {

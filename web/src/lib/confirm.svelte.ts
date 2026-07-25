@@ -7,6 +7,7 @@ export const confirmState = $state({
 });
 
 export function askConfirm(message: string): Promise<boolean> {
+	confirmState.resolve?.(false); // a second ask would leave the first await hanging
 	confirmState.message = message;
 	confirmState.open = true;
 	return new Promise((res) => (confirmState.resolve = res));

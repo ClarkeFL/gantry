@@ -69,6 +69,17 @@ func loadOrCreateCert() (tls.Certificate, error) {
 	return tls.LoadX509KeyPair(crtPath, keyPath)
 }
 
+// panelServer is the shared http.Server config. Header and idle timeouts stop
+// a stalled connection holding a goroutine forever; there is deliberately no
+// write timeout, log and deploy streams are long-lived by design.
+func panelServer(h http.Handler) *http.Server {
+	return &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 20 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+}
+
 // peekedConn replays the byte(s) already read for protocol sniffing.
 type peekedConn struct {
 	net.Conn
@@ -109,8 +120,8 @@ func serveDual(addr string, mux http.Handler) error {
 	redirect := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "https://"+r.Host+r.URL.RequestURI(), http.StatusPermanentRedirect)
 	})
-	go http.Serve(httpLn, redirect)
-	go http.Serve(tls.NewListener(tlsLn, &tls.Config{Certificates: []tls.Certificate{cert}}), mux)
+	go panelServer(redirect).Serve(httpLn)
+	go panelServer(mux).Serve(tls.NewListener(tlsLn, &tls.Config{Certificates: []tls.Certificate{cert}}))
 	log.Printf("https on (self-signed certificate, your browser will warn once)")
 	for {
 		c, err := ln.Accept()

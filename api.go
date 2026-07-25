@@ -5,8 +5,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -385,10 +383,8 @@ func handleCronPut(w http.ResponseWriter, r *http.Request) {
 			httpErr(w, 400, "empty command")
 			return
 		}
-		if j.ID == "" {
-			j.ID = fmt.Sprintf("%x", time.Now().UnixNano())[8:]
-		}
 	}
+	// writeCronFile assigns/repairs job IDs before they reach the filesystem
 	if err := writeCronFile(name, req.Jobs); err != nil {
 		httpErr(w, 500, "writing cron file: "+err.Error())
 		return
@@ -607,14 +603,10 @@ func applyAppRestore(name string, def appRestoreDef) error {
 	jobs := []cronJob{}
 	for _, j := range def.Cron {
 		if validSchedule(j.Schedule) && j.Command != "" {
-			if j.ID == "" {
-				b := make([]byte, 4)
-				rand.Read(b)
-				j.ID = hex.EncodeToString(b)
-			}
 			jobs = append(jobs, cronJob{ID: j.ID, Schedule: j.Schedule, Command: j.Command})
 		}
 	}
+	normalizeJobIDs(jobs) // a restore file is untrusted input like any other
 	m.Jobs = jobs
 	saveMeta()
 	metaMu.Unlock()
@@ -1479,6 +1471,10 @@ func handleDeploy(w http.ResponseWriter, r *http.Request) {
 		settingsMu.Unlock()
 		if user != "" && tok != "" && strings.HasPrefix(url, "https://github.com/") {
 			url = "https://" + user + ":" + tok + "@" + strings.TrimPrefix(url, "https://")
+			// dokku echoes the remote it clones, so every line (browser and the
+			// stored deploy log) gets the token masked out
+			plain := send
+			send = func(line string) { plain(strings.ReplaceAll(line, tok, "•••")) }
 		}
 		// pre-flight: repo reachable, auth ok, branch exists, before any build starts
 		send("[check] verifying repository access…")

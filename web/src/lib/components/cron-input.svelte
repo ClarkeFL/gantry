@@ -46,20 +46,23 @@
 	}
 
 	// User-entered time → server clock (what cron actually runs on).
-	function toServerHM(): [number, number] {
+	// The third value is the day rollover the shift caused.
+	function toServerHM(): [number, number, number] {
 		const [h, m] = hm();
-		if (!serverInfo.known) return [h, m];
+		if (!serverInfo.known) return [h, m, 0];
 		return shiftHM(h, m, userOffsetMin(), serverInfo.tzOffsetMin);
 	}
 
 	// Server clock → user-entered time for the picker.
-	function fromServerHM(h: number, m: number): [number, number] {
-		if (!serverInfo.known) return [h, m];
+	function fromServerHM(h: number, m: number): [number, number, number] {
+		if (!serverInfo.known) return [h, m, 0];
 		return shiftHM(h, m, serverInfo.tzOffsetMin, userOffsetMin());
 	}
 
+	const wrapDay = (d: number, delta: number) => (((d + delta) % 7) + 7) % 7;
+
 	function build(): string {
-		const [h, m] = toServerHM();
+		const [h, m, dayDelta] = toServerHM();
 		switch (mode) {
 			case 'minutes':
 				return `*/${everyN} * * * *`;
@@ -68,8 +71,12 @@
 			case 'daily':
 				return `${m} ${h} * * *`;
 			case 'weekly':
-				return `${m} ${h} * * ${weekday}`;
+				// "Monday 20:00" in a zone behind the server is Tuesday on the
+				// server clock, so the weekday moves with the time
+				return `${m} ${h} * * ${wrapDay(+weekday, dayDelta)}`;
 			case 'monthly':
+				// ponytail: day-of-month is not shifted; a cross-midnight zone
+				// difference would need day 0 / day 29, which cron can't express
 				return `${m} ${h} ${monthday} * *`;
 			default:
 				return custom.trim();
@@ -100,9 +107,9 @@
 			time = pad(uh) + ':' + pad(um);
 		} else if ((m = v.match(/^(\d+) (\d+) \* \* ([0-6])$/))) {
 			mode = 'weekly';
-			const [uh, um] = fromServerHM(+m[2], +m[1]);
+			const [uh, um, dayDelta] = fromServerHM(+m[2], +m[1]);
 			time = pad(uh) + ':' + pad(um);
-			weekday = m[3];
+			weekday = String(wrapDay(+m[3], dayDelta));
 		} else if ((m = v.match(/^(\d+) (\d+) (\d+) \* \*$/))) {
 			mode = 'monthly';
 			const [uh, um] = fromServerHM(+m[2], +m[1]);

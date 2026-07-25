@@ -45,6 +45,40 @@ func TestCronFile(t *testing.T) {
 	}
 }
 
+// A job ID reaches both a file path and the root crontab line, so anything
+// that isn't plain alphanumeric has to be replaced before it is written.
+func TestCronJobIDsAreSanitised(t *testing.T) {
+	dataDir, cronDir = t.TempDir(), t.TempDir()
+	jobs := []cronJob{
+		{ID: "../../../../etc/cron.d/evil", Schedule: "0 3 * * *", Command: "echo a"},
+		{ID: "", Schedule: "0 4 * * *", Command: "echo b"},
+		{ID: "dup", Schedule: "0 5 * * *", Command: "echo c"},
+		{ID: "dup", Schedule: "0 6 * * *", Command: "echo d"},
+	}
+	if err := writeCronFile("blog", jobs); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, j := range jobs {
+		if !jobIDRe.MatchString(j.ID) {
+			t.Errorf("job ID %q survived sanitising", j.ID)
+		}
+		if seen[j.ID] {
+			t.Errorf("duplicate job ID %q would share a log file", j.ID)
+		}
+		seen[j.ID] = true
+	}
+	b, _ := os.ReadFile(filepath.Join(cronDir, "gantry-blog"))
+	logDir := filepath.Join(dataDir, "cronlog")
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		if _, path, found := strings.Cut(line, ">> "); found {
+			if !strings.HasPrefix(strings.TrimSuffix(path, "'"), logDir+string(filepath.Separator)) {
+				t.Errorf("cron log path escaped %s: %s", logDir, path)
+			}
+		}
+	}
+}
+
 func TestBackupRestoreRoundtrip(t *testing.T) {
 	src := t.TempDir()
 	dataDir, cronDir = src, filepath.Join(src, "cron.d")
